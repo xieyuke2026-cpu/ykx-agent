@@ -135,7 +135,7 @@ html[data-theme="dark"] .errbox{background:#2a1416;border-color:#5b2328;color:#f
     </div>
     <div id="convList"></div>
     <div class="side-foot">
-      <span>y=kx Agent v0.1.0</span>
+      <span>y=kx Agent v0.1.1</span>
       <button id="themeBtn" title="深色模式">🌙 深色</button>
     </div>
   </aside>
@@ -172,7 +172,7 @@ html[data-theme="dark"] .errbox{background:#2a1416;border-color:#5b2328;color:#f
     <div class="sheet-head"><h2>设置 Settings</h2><button data-close>✕</button></div>
     <div class="sheet-body">
       <label>API 地址 Base URL（中转站渠道）</label>
-      <input id="setBaseUrl" placeholder="https://ourbest.winstech.top/v1">
+      <input id="setBaseUrl" placeholder="https://ykx-agent-proxy.xieyuke2026.workers.dev/v1">
       <p class="hint">默认是你的中转站地址（不是 DeepSeek 官方）。Key 只保存在本机浏览器 localStorage，只会发送到上面这个地址。</p>
       <label>API Key</label>
       <input id="setApiKey" type="password" placeholder="粘贴中转站的 Key" autocomplete="off">
@@ -205,7 +205,7 @@ html[data-theme="dark"] .errbox{background:#2a1416;border-color:#5b2328;color:#f
         <button id="importSettingsBtn">导入设置 JSON</button>
         <input type="file" id="importFile" accept=".json" style="display:none">
       </div>
-      <p class="hint" style="margin-top:16px">y=kx Agent v0.1.0 · 单文件原型 · 对话与设置都存在本机浏览器里</p>
+      <p class="hint" style="margin-top:16px">y=kx Agent v0.1.1 · 单文件原型 · 对话与设置都存在本机浏览器里</p>
     </div>
     <div class="sheet-foot"><button data-close>取消</button><button class="primary" id="saveSettingsBtn">保存</button></div>
   </div>
@@ -298,11 +298,12 @@ document.addEventListener("click",e=>{
 
 /* ============ 状态 ============ */
 const DEFAULT_SETTINGS={
-  baseUrl:"https://ourbest.winstech.top/v1", apiKey:"", model:"deepseek-v4.1-flash",
+  baseUrl:"https://ykx-agent-proxy.xieyuke2026.workers.dev/v1", apiKey:"", model:"deepseek-v4.1-flash",
   customModel:"", temperature:0.7, approval:"auto", theme:"light",
   system:"你是 Ryan 的个人 AI 助手。用中文回答，简洁直接，先给结论。需要最新信息或计算时主动使用工具。不要编造查不到的事实。"
 };
 let settings={...DEFAULT_SETTINGS,...store.get("settings",{})};
+if(settings.baseUrl==="https://ourbest.winstech.top/v1")settings.baseUrl=DEFAULT_SETTINGS.baseUrl; // v0.1.1: relay blocks browser CORS, route via own proxy
 let convs=store.get("convs",[]);
 let activeId=store.get("activeId",null);
 let pluginState=store.get("plugins",{});       // id -> {enabled, key, url}
