@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>y=kx Agent</title>
+<style>
+:root{
+  --bg:#f4f6f9; --panel:#ffffff; --panel2:#eef2f7; --text:#1c2733; --muted:#6b7a8d;
+  --border:#dde4ec; --accent:#2563eb; --accent-soft:#e3ecfd; --danger:#dc2626;
+  --ok:#16a34a; --warn:#d97706; --chip:#eef2f7; --code:#0f172a; --radius:14px;
+  --shadow:0 8px 30px rgba(15,35,70,.12);
+}
+html[data-theme="dark"]{
+  --bg:#0d131c; --panel:#151e2b; --panel2:#1b2738; --text:#e6edf6; --muted:#93a4ba;
+  --border:#26344a; --accent:#4f83f8; --accent-soft:#1d2f52; --chip:#1b2738;
+  --code:#0a0f18; --shadow:0 8px 30px rgba(0,0,0,.45);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",Segoe UI,sans-serif;background:var(--bg);color:var(--text);font-size:15px}
+button{font:inherit;cursor:pointer;border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:10px;padding:8px 14px;min-height:40px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select,textarea{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+label{font-size:13px;color:var(--muted);display:block;margin:14px 0 6px}
+#app{display:flex;height:100dvh;overflow:hidden}
+/* Sidebar */
+#sidebar{width:272px;flex:0 0 272px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:margin .25s}
+#sidebar.hidden{margin-left:-272px}
+.brand{padding:16px 16px 10px}
+.brand h1{font-size:19px;margin:0}
+.brand p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.side-actions{padding:6px 12px;display:flex;gap:8px}
+.side-actions button{flex:1}
+#convList{flex:1;overflow-y:auto;padding:8px}
+.conv{padding:10px 12px;border-radius:10px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.conv:hover{background:var(--panel2)}
+.conv.active{background:var(--accent-soft)}
+.conv .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.conv .ops{display:none;gap:2px}
+.conv:hover .ops,.conv.active .ops{display:flex}
+.conv .ops button{padding:2px 7px;min-height:28px;font-size:12px;border:none;background:transparent}
+.side-foot{padding:10px 16px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center}
+.side-foot button{padding:4px 10px;min-height:32px;font-size:13px}
+/* Main */
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#topbar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--border)}
+#topbar .title{font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#topbar .usage{color:var(--muted);font-size:12px;white-space:nowrap}
+#chat{flex:1;overflow-y:auto;padding:20px 16px}
+.wrap{max-width:820px;margin:0 auto}
+.msg{margin:0 0 18px;display:flex;flex-direction:column}
+.msg .who{font-size:12px;color:var(--muted);margin-bottom:4px}
+.msg .body{line-height:1.65;word-break:break-word}
+.msg.user{align-items:flex-end}
+.msg.user .body{background:var(--accent);color:#fff;padding:10px 14px;border-radius:16px 16px 4px 16px;max-width:85%;white-space:pre-wrap}
+.msg.assistant .body{background:var(--panel);border:1px solid var(--border);padding:12px 16px;border-radius:4px 16px 16px 16px}
+.msg .meta{font-size:11px;color:var(--muted);margin-top:4px}
+.body p{margin:.5em 0}.body h1,.body h2,.body h3{margin:.8em 0 .4em;line-height:1.3}
+.body ul,.body ol{margin:.4em 0;padding-left:1.4em}
+.body a{color:var(--accent)}
+.body blockquote{border-left:3px solid var(--border);margin:.5em 0;padding-left:12px;color:var(--muted)}
+.body table{border-collapse:collapse;margin:.6em 0;font-size:14px}
+.body th,.body td{border:1px solid var(--border);padding:6px 10px}
+.body code.inline{background:var(--panel2);padding:1px 6px;border-radius:6px;font-size:.92em}
+.codeblock{background:var(--code);border-radius:10px;margin:.6em 0;overflow:hidden}
+.codeblock .cb-head{display:flex;justify-content:space-between;align-items:center;padding:5px 12px;color:#9db4d4;font-size:12px}
+.codeblock .cb-head button{background:transparent;border:none;color:#cfe0f7;min-height:26px;padding:2px 8px;font-size:12px}
+.codeblock pre{margin:0;padding:10px 14px;overflow-x:auto;color:#e8f0fc;font-size:13.5px;line-height:1.55}
+.toolchip{margin:0 0 12px;background:var(--chip);border:1px solid var(--border);border-radius:10px;font-size:13px}
+.toolchip summary{cursor:pointer;padding:8px 12px;color:var(--muted);list-style:none}
+.toolchip summary::-webkit-details-marker{display:none}
+.toolchip .tc-body{padding:0 12px 10px;white-space:pre-wrap;word-break:break-word;color:var(--muted);max-height:240px;overflow:auto}
+.errbox{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:12px;padding:12px 16px;margin-bottom:16px;line-height:1.6}
+html[data-theme="dark"] .errbox{background:#2a1416;border-color:#5b2328;color:#f3b8bc}
+.guide{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:26px;box-shadow:var(--shadow);line-height:1.7}
+.guide h2{margin-top:0}
+.guide ol{padding-left:1.3em}
+.typing{color:var(--muted);font-size:13px;padding:4px 2px}
+/* Composer */
+#composer{border-top:1px solid var(--border);background:var(--panel);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.comp-inner{max-width:820px;margin:0 auto}
+.comp-row{display:flex;gap:8px;align-items:flex-end}
+#input{flex:1;resize:none;max-height:160px;min-height:46px;line-height:1.5}
+.comp-meta{display:flex;gap:12px;align-items:center;color:var(--muted);font-size:12px;margin-top:7px;flex-wrap:wrap}
+.comp-meta select{width:auto;padding:4px 8px;font-size:12px;border-radius:8px}
+/* Panels / modal */
+.overlay{position:fixed;inset:0;background:rgba(10,18,32,.45);display:none;z-index:50}
+.overlay.open{display:flex;align-items:center;justify-content:center;padding:14px}
+.sheet{background:var(--panel);border-radius:18px;box-shadow:var(--shadow);width:100%;max-width:680px;max-height:92dvh;display:flex;flex-direction:column}
+.sheet.wide{max-width:860px}
+.sheet-head{display:flex;align-items:center;padding:16px 20px 8px}
+.sheet-head h2{margin:0;font-size:18px;flex:1}
+.sheet-body{overflow-y:auto;padding:6px 20px 20px}
+.sheet-foot{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+/* Plugin cards */
+.cat-title{margin:20px 0 8px;font-size:14px;color:var(--muted);font-weight:600}
+.plugin{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--border);border-radius:12px;padding:13px 15px;margin-bottom:9px;background:var(--panel)}
+.plugin .info{flex:1;min-width:0}
+.plugin .name{font-weight:600}
+.plugin .name .tag{font-size:11px;color:var(--accent);background:var(--accent-soft);border-radius:6px;padding:1px 7px;margin-left:7px;font-weight:500}
+.plugin .desc{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.55}
+.plugin .status{font-size:12px;margin-top:5px;color:var(--muted)}
+.plugin .status.ok{color:var(--ok)} .plugin .status.err{color:var(--danger)}
+.plugin .pops{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.plugin .pops button{padding:4px 11px;min-height:32px;font-size:12.5px}
+.plugin input.key{margin-top:8px;font-size:13px;padding:7px 10px}
+.switch{position:relative;width:50px;height:29px;flex:0 0 50px}
+.switch input{opacity:0;width:100%;height:100%;position:absolute;margin:0;cursor:pointer;z-index:2}
+.switch .track{position:absolute;inset:0;background:#c3cedd;border-radius:99px;transition:.2s}
+.switch .track::after{content:"";position:absolute;width:23px;height:23px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track::after{left:24px}
+@media(max-width:820px){
+  #sidebar{position:fixed;z-index:40;height:100dvh;box-shadow:var(--shadow)}
+  #sidebar.hidden{margin-left:-272px;box-shadow:none}
+  #topbar .usage{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand"><h1>y=kx Agent</h1><p>个人云端 AI 工作台 · Personal workspace</p></div>
+    <div class="side-actions">
+      <button class="primary" id="newChatBtn">＋ 新对话</button>
+      <button id="pluginsBtn">插件 / MCP</button>
+    </div>
+    <div id="convList"></div>
+    <div class="side-foot">
+      <span>y=kx Agent v0.1.0</span>
+      <button id="themeBtn" title="深色模式">🌙 深色</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div id="topbar">
+      <button id="menuBtn" title="侧边栏">☰</button>
+      <div class="title" id="chatTitle">新对话</div>
+      <div class="usage" id="sessionUsage"></div>
+      <button id="exportChatBtn">导出 MD</button>
+      <button id="settingsBtn">⚙ 设置</button>
+    </div>
+    <div id="chat"><div class="wrap" id="chatWrap"></div></div>
+    <div id="composer">
+      <div class="comp-inner">
+        <div class="comp-row">
+          <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行…"></textarea>
+          <button class="primary" id="sendBtn">发送</button>
+          <button id="stopBtn" style="display:none">停止</button>
+        </div>
+        <div class="comp-meta">
+          <span id="toolCount"></span>
+          <span>模型 <select id="modelQuick"></select></span>
+          <span id="relayLabel"></span>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Settings -->
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet">
+    <div class="sheet-head"><h2>设置 Settings</h2><button data-close>✕</button></div>
+    <div class="sheet-body">
+      <label>API 地址 Base URL（中转站渠道）</label>
+      <input id="setBaseUrl" placeholder="https://ourbest.winstech.top/v1">
+      <p class="hint">默认是你的中转站地址（不是 DeepSeek 官方）。Key 只保存在本机浏览器 localStorage，只会发送到上面这个地址。</p>
+      <label>API Key</label>
+      <input id="setApiKey" type="password" placeholder="粘贴中转站的 Key" autocomplete="off">
+      <div class="grid2">
+        <div>
+          <label>模型 Model</label>
+          <select id="setModel">
+            <option value="deepseek-v4.1-flash">deepseek-v4.1-flash（快 / 便宜）</option>
+            <option value="deepseek-v4-pro">deepseek-v4-pro（强 / 贵）</option>
+            <option value="__custom">自定义…</option>
+          </select>
+        </div>
+        <div>
+          <label>自定义模型名</label>
+          <input id="setCustomModel" placeholder="例如 deepseek-v4.1-flash">
+        </div>
+      </div>
+      <label>温度 Temperature：<span id="tempVal"></span></label>
+      <input id="setTemp" type="range" min="0" max="1.5" step="0.1" style="padding:0">
+      <label>系统提示词 System Prompt</label>
+      <textarea id="setSystem" rows="4"></textarea>
+      <label>工具调用审批</label>
+      <select id="setApproval">
+        <option value="auto">自动执行（run_js 始终询问）</option>
+        <option value="ask">每次询问</option>
+      </select>
+      <label>数据</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button id="exportSettingsBtn">导出设置 JSON（不含 Key）</button>
+        <button id="importSettingsBtn">导入设置 JSON</button>
+        <input type="file" id="importFile" accept=".json" style="display:none">
+      </div>
+      <p class="hint" style="margin-top:16px">y=kx Agent v0.1.0 · 单文件原型 · 对话与设置都存在本机浏览器里</p>
+    </div>
+    <div class="sheet-foot"><button data-close>取消</button><button class="primary" id="saveSettingsBtn">保存</button></div>
+  </div>
+</div>
+
+<!-- Plugins -->
+<div class="overlay" id="pluginsOverlay">
+  <div class="sheet wide">
+    <div class="sheet-head"><h2>插件 / MCP 预设库</h2><button data-close>✕</button></div>
+    <div class="sheet-body" id="pluginBody"></div>
+    <div class="sheet-foot">
+      <span class="hint" style="flex:1">远程 MCP（Streamable HTTP）点「测试连接」可查看工具数；启用后聊天时自动连接。</span>
+      <button data-close>关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Approval -->
+<div class="overlay" id="approvalOverlay">
+  <div class="sheet" style="max-width:520px">
+    <div class="sheet-head"><h2>工具调用确认</h2></div>
+    <div class="sheet-body">
+      <p>模型想调用工具：<b id="apprName"></b></p>
+      <pre id="apprArgs" style="background:var(--panel2);border-radius:10px;padding:12px;overflow:auto;font-size:13px;white-space:pre-wrap"></pre>
+    </div>
+    <div class="sheet-foot"><button id="apprNo">拒绝</button><button class="primary" id="apprYes">允许执行</button></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ============ 工具函数 ============ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const store={
+  get(k,d){try{const v=localStorage.getItem("ykxagent."+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem("ykxagent."+k,JSON.stringify(v))}catch(e){}}
+};
+function download(name,text,type="text/plain"){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+/* ============ Markdown 渲染（先转义，再处理） ============ */
+function renderMarkdown(src){
+  const blocks=[];
+  let text=String(src??"").replace(/```(\w*)\n?([\s\S]*?)(```|$)/g,(m,lang,code)=>{
+    blocks.push({lang:lang||"code",code});
+    return "\u0001"+(blocks.length-1)+"\u0001";
+  });
+  text=esc(text);
+  const inline=s=>s
+    .replace(/`([^`\n]+)`/g,'<code class="inline">$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g,"<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g,"$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const lines=text.split("\n");let html="",inUl=false,inOl=false,para=[];
+  const flushPara=()=>{if(para.length){html+="<p>"+para.map(inline).join("<br>")+"</p>";para=[]}};
+  const closeLists=()=>{if(inUl){html+="</ul>";inUl=false}if(inOl){html+="</ol>";inOl=false}};
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i];
+    const cb=line.match(/^\u0001(\d+)\u0001$/);
+    if(cb){flushPara();closeLists();const b=blocks[+cb[1]];
+      html+='<div class="codeblock"><div class="cb-head"><span>'+esc(b.lang)+'</span><button class="copyBtn" data-code="'+esc(encodeURIComponent(b.code))+'">复制</button></div><pre>'+esc(b.code.replace(/\n$/,""))+"</pre></div>";continue}
+    if(/^\s*\|.*\|\s*$/.test(line)&&/^\s*\|[\s:|-]+\|\s*$/.test(lines[i+1]||"")){
+      flushPara();closeLists();
+      const cells=r=>r.trim().replace(/^\||\|$/g,"").split("|").map(c=>inline(c.trim()));
+      html+="<table><tr>"+cells(line).map(c=>"<th>"+c+"</th>").join("")+"</tr>";i++;
+      while(i+1<lines.length&&/^\s*\|.*\|\s*$/.test(lines[i+1])){i++;html+="<tr>"+cells(lines[i]).map(c=>"<td>"+c+"</td>").join("")+"</tr>"}
+      html+="</table>";continue}
+    const h=line.match(/^(#{1,4})\s+(.*)$/);
+    if(h){flushPara();closeLists();const n=h[1].length;html+="<h"+n+">"+inline(h[2])+"</h"+n+">";continue}
+    if(/^\s*(-{3,}|\*{3,})\s*$/.test(line)){flushPara();closeLists();html+="<hr>";continue}
+    if(/^\s*>\s?/.test(line)){flushPara();closeLists();html+="<blockquote>"+inline(line.replace(/^\s*>\s?/,""))+"</blockquote>";continue}
+    const ul=line.match(/^\s*[-*+]\s+(.*)$/), ol=line.match(/^\s*\d+[.)]\s+(.*)$/);
+    if(ul){flushPara();if(inOl){html+="</ol>";inOl=false}if(!inUl){html+="<ul>";inUl=true}html+="<li>"+inline(ul[1])+"</li>";continue}
+    if(ol){flushPara();if(inUl){html+="</ul>";inUl=false}if(!inOl){html+="<ol>";inOl=true}html+="<li>"+inline(ol[1])+"</li>";continue}
+    if(line.trim()===""){flushPara();closeLists();continue}
+    para.push(line);
+  }
+  flushPara();closeLists();
+  return html||"<p></p>";
+}
+document.addEventListener("click",e=>{
+  const b=e.target.closest(".copyBtn");
+  if(b){navigator.clipboard?.writeText(decodeURIComponent(b.dataset.code));b.textContent="已复制";setTimeout(()=>b.textContent="复制",1200)}
+});
+
+/* ============ 状态 ============ */
+const DEFAULT_SETTINGS={
+  baseUrl:"https://ourbest.winstech.top/v1", apiKey:"", model:"deepseek-v4.1-flash",
+  customModel:"", temperature:0.7, approval:"auto", theme:"light",
+  system:"你是 Ryan 的个人 AI 助手。用中文回答，简洁直接，先给结论。需要最新信息或计算时主动使用工具。不要编造查不到的事实。"
+};
+let settings={...DEFAULT_SETTINGS,...store.get("settings",{})};
+let convs=store.get("convs",[]);
+let activeId=store.get("activeId",null);
+let pluginState=store.get("plugins",{});       // id -> {enabled, key, url}
+let customMcp=store.get("customMcp",[]);       // [{id,name,url,desc}]
+let memoryNotes=store.get("memory",[]);        // [{id,text,time}]
+let sessionUsage={prompt:0,completion:0,total:0,estimated:false};
+const saveSettings=()=>store.set("settings",settings);
+const saveConvs=()=>{store.set("convs",convs);store.set("activeId",activeId)};
+const savePlugins=()=>{store.set("plugins",pluginState);store.set("customMcp",customMcp)};
+const activeConv=()=>convs.find(c=>c.id===activeId)||null;
+const currentModel=()=>settings.model==="__custom"?(settings.customModel||"deepseek-v4.1-flash"):settings.model;
+
+/* ============ 内置工具实现 ============ */
+function calcEval(expr){
+  // 安全表达式解析器：数字 + - * / % ^ ( ) 和常量 pi/e、函数 sqrt/abs/round/floor/ceil
+  const s=String(expr).replace(/\s+/g,"");let i=0;
+  const peek=()=>s[i];
+  function parseExpr(){let v=parseTerm();while(peek()==="+"||peek()==="-"){const op=s[i++];const r=parseTerm();v=op==="+"?v+r:v-r}return v}
+  function parseTerm(){let v=parsePow();while(peek()==="*"||peek()==="/"||peek()==="%"){const op=s[i++];const r=parsePow();v=op==="*"?v*r:op==="/"?v/r:v%r}return v}
+  function parsePow(){let v=parseUnary();if(peek()==="^"){i++;v=Math.pow(v,parsePow())}return v}
+  function parseUnary(){if(peek()==="-"){i++;return -parseUnary()}if(peek()==="+"){i++;return parseUnary()}return parseAtom()}
+  function parseAtom(){
+    if(peek()==="("){i++;const v=parseExpr();if(peek()!==")")throw new Error("括号不匹配");i++;return v}
+    const num=s.slice(i).match(/^\d+(\.\d+)?([eE][+-]?\d+)?/);
+    if(num){i+=num[0].length;return parseFloat(num[0])}
+    const name=s.slice(i).match(/^[a-zA-Z]+/);
+    if(name){const n=name[0].toLowerCase();i+=name[0].length;
+      if(n==="pi")return Math.PI; if(n==="e")return Math.E;
+      const fns={sqrt:Math.sqrt,abs:Math.abs,round:Math.round,floor:Math.floor,ceil:Math.ceil,sin:Math.sin,cos:Math.cos,tan:Math.tan,log:Math.log10,ln:Math.log};
+      if(fns[n]&&peek()==="("){i++;const v=parseExpr();if(peek()!==")")throw new Error("括号不匹配");i++;return fns[n](v)}
+      throw new Error("未知标识符 "+n)}
+    throw new Error("无法解析表达式，位置 "+i);
+  }
+  const v=parseExpr();
+  if(i<s.length)throw new Error("表达式有多余字符："+s.slice(i));
+  if(!isFinite(v))throw new Error("结果不是有限数");
+  return v;
+}
+async function toolWeather({city}){
+  const g=await fetch("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1&language=zh&format=json").then(r=>r.json());
+  if(!g.results?.length)return "找不到城市："+city;
+  const p=g.results[0];
+  const w=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.latitude}&longitude=${p.longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`).then(r=>r.json());
+  const codes={0:"晴",1:"大部晴",2:"多云",3:"阴",45:"雾",48:"雾凇",51:"小毛毛雨",53:"毛毛雨",55:"大毛毛雨",61:"小雨",63:"中雨",65:"大雨",71:"小雪",73:"中雪",75:"大雪",80:"阵雨",81:"阵雨",82:"暴雨",95:"雷暴",96:"雷暴伴冰雹",99:"强雷暴伴冰雹"};
+  const c=w.current,d=w.daily;
+  return `${p.name}（${p.country||""}）当前：${codes[c.weather_code]||"代码"+c.weather_code}，${c.temperature_2m}°C，体感 ${c.apparent_temperature}°C，湿度 ${c.relative_humidity_2m}%，风速 ${c.wind_speed_10m} km/h。\n`+
+    d.time.map((t,i)=>`${t}：${d.temperature_2m_min[i]}~${d.temperature_2m_max[i]}°C，降水概率 ${d.precipitation_probability_max[i]??"-"}%`).join("\n");
+}
+async function toolWikipedia({query,lang="zh"}){
+  const host=(lang==="en"?"en":"zh")+".wikipedia.org";
+  const url=`https://${host}/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${encodeURIComponent(query)}&gsrlimit=3&prop=extracts&explaintext=1&exintro=1&exlimit=max`;
+  const j=await fetch(url).then(r=>r.json());
+  const pages=Object.values(j.query?.pages||{}).sort((a,b)=>(a.index||0)-(b.index||0));
+  if(!pages.length)return "Wikipedia 没找到："+query;
+  return pages.map(p=>"【"+p.title+"】\n"+(p.extract||"").slice(0,1200)+"\nhttps://"+host+"/wiki/"+encodeURIComponent(p.title)).join("\n\n");
+}
+async function toolFetchUrl({url}){
+  if(!/^https?:\/\//.test(url))throw new Error("URL 必须以 http(s):// 开头");
+  const clean=t=>t.replace(/<script[\s\S]*?<\/script>/gi," ").replace(/<style[\s\S]*?<\/style>/gi," ")
+    .replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim();
+  try{
+    const r=await fetch(url);if(!r.ok)throw new Error("HTTP "+r.status);
+    const t=await r.text();
+    return clean(t).slice(0,8000)||"（页面无可读文本）";
+  }catch(e1){
+    const r=await fetch("https://r.jina.ai/"+url);
+    if(!r.ok)throw new Error("直连失败（"+e1.message+"），代理也失败 HTTP "+r.status);
+    return (await r.text()).slice(0,8000);
+  }
+}
+async function toolExchange({from="USD",to="CNY",amount=1}){
+  const j=await fetch("https://open.er-api.com/v6/latest/"+encodeURIComponent(from.toUpperCase())).then(r=>r.json());
+  if(j.result!=="success")throw new Error("汇率接口错误");
+  const rate=j.rates[to.toUpperCase()];
+  if(!rate)return "不支持的货币："+to;
+  return `${amount} ${from.toUpperCase()} = ${(amount*rate).toFixed(4)} ${to.toUpperCase()}（1 ${from.toUpperCase()} = ${rate} ${to.toUpperCase()}，更新 ${j.time_last_update_utc}）`;
+}
+function toolRunJs({code}){
+  return new Promise(resolve=>{
+    const workerSrc=`const logs=[];const fmt=v=>{try{return typeof v==="string"?v:JSON.stringify(v)}catch(e){return String(v)}};
+      console.log=(...a)=>logs.push(a.map(fmt).join(" "));console.error=console.log;console.warn=console.log;
+      onmessage=e=>{try{const r=eval(e.data);postMessage({ok:true,logs,result:fmt(r)})}
+      catch(err){postMessage({ok:false,logs,error:String(err&&err.message||err)})}};`;
+    let worker;
+    try{worker=new Worker(URL.createObjectURL(new Blob([workerSrc],{type:"text/javascript"})))}
+    catch(e){resolve("Worker 创建失败："+e.message);return}
+    const timer=setTimeout(()=>{worker.terminate();resolve("执行超时（3 秒），已终止。")},3000);
+    worker.onmessage=e=>{clearTimeout(timer);worker.terminate();const d=e.data;
+      resolve((d.logs.length?"console:\n"+d.logs.join("\n")+"\n":"")+(d.ok?"返回值："+(d.result??"undefined"):"错误："+d.error))};
+    worker.onerror=e=>{clearTimeout(timer);worker.terminate();resolve("错误："+e.message)};
+    worker.postMessage(code);
+  });
+}
+function toolMemory({action,text,id}){
+  if(action==="save"){
+    if(!text)return "没有要保存的内容";
+    memoryNotes.push({id:uid(),text,time:new Date().toISOString()});
+    store.set("memory",memoryNotes);return "已保存到长期记忆："+text;
+  }
+  if(action==="list")return memoryNotes.length?memoryNotes.map(n=>`[${n.id}] ${n.text}`).join("\n"):"长期记忆为空";
+  if(action==="delete"){
+    const before=memoryNotes.length;
+    memoryNotes=memoryNotes.filter(n=>n.id!==id&&n.text!==text);
+    store.set("memory",memoryNotes);
+    return before>memoryNotes.length?"已删除":"没找到要删除的记忆";
+  }
+  return "未知 action："+action;
+}
+const BUILTIN_TOOLS=[
+ {id:"calculator",name:"计算器",cat:"数据",desc:"安全表达式计算（+ - * / % ^ 括号、sqrt/sin/log、pi/e），本地解析，不执行任意代码。",
+  def:{type:"function",function:{name:"calculator",description:"计算数学表达式",parameters:{type:"object",properties:{expression:{type:"string",description:"如 (3+4)*2^3、sqrt(2)*pi"}},required:["expression"]}}},
+  run:a=>String(calcEval(a.expression))},
+ {id:"current_time",name:"当前时间",cat:"数据",desc:"获取当前日期时间与时区。",
+  def:{type:"function",function:{name:"current_time",description:"获取当前时间",parameters:{type:"object",properties:{timezone:{type:"string",description:"IANA 时区，如 Asia/Shanghai，可省略"}}}}},
+  run:a=>{const tz=a.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return new Date().toLocaleString("zh-CN",{timeZone:tz,hour12:false})+"（"+tz+"）"}},
+ {id:"weather",name:"天气",cat:"数据",desc:"Open-Meteo 免费天气，无需 Key。查城市当前天气与未来 3 天。",
+  def:{type:"function",function:{name:"weather",description:"查询城市天气",parameters:{type:"object",properties:{city:{type:"string",description:"城市名，如 上海"}},required:["city"]}}},
+  run:toolWeather},
+ {id:"wikipedia",name:"Wikipedia 搜索",cat:"搜索",desc:"中文/英文维基百科检索，无需 Key。",
+  def:{type:"function",function:{name:"wikipedia",description:"在维基百科搜索",parameters:{type:"object",properties:{query:{type:"string"},lang:{type:"string",enum:["zh","en"],description:"默认 zh"}},required:["query"]}}},
+  run:toolWikipedia},
+ {id:"fetch_url",name:"网页抓取",cat:"搜索",desc:"抓取网页正文（直连失败自动走 r.jina.ai 代理），截断 8000 字。",
+  def:{type:"function",function:{name:"fetch_url",description:"抓取一个网页的文本内容",parameters:{type:"object",properties:{url:{type:"string"}},required:["url"]}}},
+  run:toolFetchUrl},
+ {id:"exchange_rate",name:"汇率",cat:"数据",desc:"open.er-api.com 免费汇率，无需 Key。",
+  def:{type:"function",function:{name:"exchange_rate",description:"货币汇率换算",parameters:{type:"object",properties:{from:{type:"string",description:"如 USD"},to:{type:"string",description:"如 CNY"},amount:{type:"number"}},required:["from","to"]}}},
+  run:toolExchange},
+ {id:"run_js",name:"JS 代码运行",cat:"开发",desc:"在本地 Worker 沙箱里运行 JavaScript，3 秒超时。每次执行前都会询问你。",
+  def:{type:"function",function:{name:"run_js",description:"在浏览器沙箱运行 JS 代码并返回 console 输出与返回值",parameters:{type:"object",properties:{code:{type:"string"}},required:["code"]}}},
+  run:toolRunJs},
+ {id:"memory",name:"长期记忆",cat:"记忆",desc:"把偏好/事实存进本机长期记忆，启用时自动注入系统提示词。",
+  def:{type:"function",function:{name:"memory",description:"管理长期记忆：save 保存、list 列出、delete 删除",parameters:{type:"object",properties:{action:{type:"string",enum:["save","list","delete"]},text:{type:"string"},id:{type:"string"}},required:["action"]}}},
+  run:toolMemory},
+];
+const MCP_PRESETS=[
+ {id:"deepwiki",name:"DeepWiki",cat:"开发",url:"https://mcp.deepwiki.com/mcp",desc:"查 GitHub 仓库的 AI 文档与问答，无需 Key。",needsKey:false},
+ {id:"context7",name:"Context7",cat:"开发",url:"https://mcp.context7.com/mcp",desc:"查最新库/框架文档。可选填 Key 提高限额。",needsKey:false,optionalKey:true},
+ {id:"github",name:"GitHub MCP（只读）",cat:"开发",url:"https://api.githubcopilot.com/mcp/readonly",desc:"读仓库、Issue、PR。需要填 GitHub token（只存本机）。",needsKey:true},
+ {id:"mslearn",name:"Microsoft Learn",cat:"搜索",url:"https://learn.microsoft.com/api/mcp",desc:"微软官方文档检索，无需 Key。地址可改。",needsKey:false},
+];
+
+/* ============ MCP 客户端（Streamable HTTP） ============ */
+const mcpRuntime={}; // id -> {sessionId, tools:[{name,description,inputSchema}], status, error}
+function allMcpServers(){
+  return [...MCP_PRESETS,...customMcp.map(c=>({id:c.id,name:c.name,cat:"自定义",url:c.url,desc:c.desc||"自定义 MCP 服务器",needsKey:false,optionalKey:true,custom:true}))];
+}
+function mcpConfig(id){
+  const preset=allMcpServers().find(s=>s.id===id);
+  const st=pluginState[id]||{};
+  return {url:st.url||preset?.url||"",key:st.key||"",name:preset?.name||id};
+}
+async function mcpRpc(id,method,params,isNotification=false){
+  const {url,key}=mcpConfig(id);
+  const rt=mcpRuntime[id]||(mcpRuntime[id]={});
+  const headers={"Content-Type":"application/json","Accept":"application/json, text/event-stream"};
+  if(key)headers["Authorization"]="Bearer "+key;
+  if(rt.sessionId)headers["Mcp-Session-Id"]=rt.sessionId;
+  const body={jsonrpc:"2.0",method,params:params||{}};
+  if(!isNotification)body.id=Math.floor(Math.random()*1e9);
+  const resp=await fetch(url,{method:"POST",headers,body:JSON.stringify(body)});
+  const sid=resp.headers.get("Mcp-Session-Id");
+  if(sid)rt.sessionId=sid;
+  if(isNotification){await resp.text().catch(()=>{});return null}
+  const text=await resp.text();
+  if(!resp.ok)throw new Error("HTTP "+resp.status+" "+text.slice(0,200));
+  let json=null;
+  const ct=resp.headers.get("content-type")||"";
+  if(ct.includes("text/event-stream")||text.trimStart().startsWith("event:")||text.includes("\ndata:")){
+    for(const line of text.split("\n")){
+      if(line.startsWith("data:")){
+        try{const j=JSON.parse(line.slice(5).trim());if(j.id===body.id||j.result||j.error)json=j}catch(e){}
+      }
+    }
+  }else{
+    try{json=JSON.parse(text)}catch(e){throw new Error("MCP 返回了无法解析的内容："+text.slice(0,200))}
+  }
+  if(!json)throw new Error("MCP 无有效响应");
+  if(json.error)throw new Error("MCP 错误："+(json.error.message||JSON.stringify(json.error)));
+  return json.result;
+}
+async function mcpConnect(id){
+  const rt=mcpRuntime[id]||(mcpRuntime[id]={});
+  rt.status="connecting";renderPluginStatus(id);
+  try{
+    rt.sessionId=null;
+    await mcpRpc(id,"initialize",{protocolVersion:"2025-03-26",capabilities:{},clientInfo:{name:"y=kx Agent",version:"0.1.0"}});
+    await mcpRpc(id,"notifications/initialized",{},true).catch(()=>{});
+    const res=await mcpRpc(id,"tools/list",{});
+    rt.tools=res?.tools||[];
+    rt.status="ok";rt.error="";
+  }catch(e){
+    rt.status="err";rt.error=e.message;rt.tools=[];
+  }
+  renderPluginStatus(id);updateToolCount();
+  return rt;
+}
+const mcpFnName=(serverId,toolName)=>("mcp_"+serverId+"_"+toolName).replace(/[^a-zA-Z0-9_-]/g,"_").slice(0,64);
+async function collectTools(){
+  const defs=[],handlers={};
+  for(const t of BUILTIN_TOOLS){
+    if(pluginState[t.id]?.enabled){defs.push(t.def);handlers[t.def.function.name]={label:t.name,run:t.run,builtin:true}}
+  }
+  for(const s of allMcpServers()){
+    if(!pluginState[s.id]?.enabled)continue;
+    let rt=mcpRuntime[s.id];
+    if(!rt||rt.status!=="ok")rt=await mcpConnect(s.id);
+    if(rt.status!=="ok")continue;
+    for(const tool of rt.tools){
+      const fn=mcpFnName(s.id,tool.name);
+      defs.push({type:"function",function:{name:fn,description:"["+s.name+"] "+(tool.description||tool.name),
+        parameters:tool.inputSchema||{type:"object",properties:{}}}});
+      handlers[fn]={label:s.name+" · "+tool.name,run:async args=>{
+        const res=await mcpRpc(s.id,"tools/call",{name:tool.name,arguments:args||{}});
+        const parts=(res?.content||[]).map(c=>c.type==="text"?c.text:JSON.stringify(c));
+        return (parts.join("\n")||JSON.stringify(res)).slice(0,8000);
+      }};
+    }
+  }
+  return {defs,handlers};
+}
+function enabledToolCount(){
+  let n=BUILTIN_TOOLS.filter(t=>pluginState[t.id]?.enabled).length;
+  for(const s of allMcpServers())if(pluginState[s.id]?.enabled)n+=mcpRuntime[s.id]?.tools?.length||1;
+  return n;
+}
+function updateToolCount(){
+  $("#toolCount").textContent="已启用工具 "+enabledToolCount()+" 个";
+  $("#relayLabel").textContent="中转站："+settings.baseUrl.replace(/^https?:\/\//,"");
+}
+
+/* ============ 插件面板 ============ */
+function pluginCard(p,isMcp){
+  const st=pluginState[p.id]||{};
+  const rt=mcpRuntime[p.id];
+  let status="未连接";
+  if(!isMcp)status=st.enabled?"已启用（本地工具）":"未启用";
+  else if(rt?.status==="ok")status="已连接 · "+rt.tools.length+" 个工具";
+  else if(rt?.status==="connecting")status="连接中…";
+  else if(rt?.status==="err")status="错误："+rt.error;
+  const statusCls=rt?.status==="ok"?"ok":rt?.status==="err"?"err":"";
+  return `<div class="plugin" data-plugin="${p.id}">
+    <div class="info">
+      <div class="name">${esc(p.name)}<span class="tag">${isMcp?"MCP":"内置"}</span></div>
+      <div class="desc">${esc(p.desc)}</div>
+      ${isMcp?`<div class="desc" style="font-size:12px">${esc(mcpConfig(p.id).url)}</div>`:""}
+      <div class="status ${statusCls}" data-status>${esc(status)}</div>
+      ${isMcp&&(p.needsKey||p.optionalKey)?`<input class="key" type="password" placeholder="${p.needsKey?"必填：Token / Key（只存本机）":"可选：Key（只存本机）"}" value="${esc(st.key||"")}" data-key>`:""}
+    </div>
+    <div class="pops">
+      <label class="switch"><input type="checkbox" data-toggle ${st.enabled?"checked":""}><span class="track"></span></label>
+      ${isMcp?`<button data-test>测试连接</button>`:""}
+      ${p.custom?`<button class="danger" data-del>删除</button>`:""}
+    </div>
+  </div>`;
+}
+function renderPlugins(){
+  const cats=["搜索","开发","数据","文件","记忆","自定义"];
+  let html=`<p class="hint">内置工具在浏览器本地运行；MCP 是远程服务器，启用后模型可调用。文件类工具（上传解析等）后续版本加入。</p>`;
+  for(const cat of cats){
+    const builtins=BUILTIN_TOOLS.filter(t=>t.cat===cat);
+    const mcps=allMcpServers().filter(s=>s.cat===cat);
+    if(!builtins.length&&!mcps.length)continue;
+    html+=`<div class="cat-title">${cat}</div>`;
+    html+=builtins.map(t=>pluginCard(t,false)).join("");
+    html+=mcps.map(s=>pluginCard(s,true)).join("");
+  }
+  html+=`<div class="cat-title">添加自定义 MCP 服务器</div>
+    <div class="grid2">
+      <div><label>名称</label><input id="cmName" placeholder="如 My MCP"></div>
+      <div><label>地址 URL（Streamable HTTP）</label><input id="cmUrl" placeholder="https://example.com/mcp"></div>
+    </div>
+    <div style="margin-top:12px"><button class="primary" id="cmAdd">添加</button></div>`;
+  $("#pluginBody").innerHTML=html;
+  $$("#pluginBody .plugin").forEach(card=>{
+    const id=card.dataset.plugin;
+    card.querySelector("[data-toggle]").addEventListener("change",e=>{
+      pluginState[id]={...(pluginState[id]||{}),enabled:e.target.checked};
+      savePlugins();updateToolCount();
+      const isMcp=allMcpServers().some(s=>s.id===id);
+      if(isMcp&&e.target.checked)mcpConnect(id);else renderPlugins();
+    });
+    const keyInput=card.querySelector("[data-key]");
+    if(keyInput)keyInput.addEventListener("change",()=>{
+      pluginState[id]={...(pluginState[id]||{}),key:keyInput.value.trim()};
+      savePlugins();
+    });
+    const testBtn=card.querySelector("[data-test]");
+    if(testBtn)testBtn.addEventListener("click",async()=>{
+      if(keyInput){pluginState[id]={...(pluginState[id]||{}),key:keyInput.value.trim()};savePlugins()}
+      testBtn.disabled=true;testBtn.textContent="连接中…";
+      await mcpConnect(id);
+      testBtn.disabled=false;testBtn.textContent="测试连接";
+    });
+    const delBtn=card.querySelector("[data-del]");
+    if(delBtn)delBtn.addEventListener("click",()=>{
+      customMcp=customMcp.filter(c=>c.id!==id);delete pluginState[id];
+      savePlugins();renderPlugins();updateToolCount();
+    });
+  });
+  $("#cmAdd").addEventListener("click",()=>{
+    const name=$("#cmName").value.trim(),url=$("#cmUrl").value.trim();
+    if(!name||!/^https?:\/\//.test(url)){alert("请填写名称和以 http(s):// 开头的地址");return}
+    customMcp.push({id:"custom_"+uid(),name,url,desc:"自定义 MCP 服务器"});
+    savePlugins();renderPlugins();
+  });
+}
+function renderPluginStatus(id){
+  const card=document.querySelector(`[data-plugin="${CSS.escape(id)}"] [data-status]`);
+  if(!card)return;
+  const rt=mcpRuntime[id];
+  if(rt?.status==="ok"){card.textContent="已连接 · "+rt.tools.length+" 个工具";card.className="status ok"}
+  else if(rt?.status==="connecting"){card.textContent="连接中…";card.className="status"}
+  else if(rt?.status==="err"){card.textContent="错误："+rt.error;card.className="status err"}
+}
+
+/* ============ 对话 UI ============ */
+function newConv(){
+  const c={id:uid(),title:"新对话",messages:[],updated:Date.now()};
+  convs.unshift(c);activeId=c.id;saveConvs();renderConvList();renderChat();
+  return c;
+}
+function renderConvList(){
+  $("#convList").innerHTML=convs.length?convs.map(c=>`
+    <div class="conv ${c.id===activeId?"active":""}" data-id="${c.id}">
+      <div class="t">${esc(c.title)}</div>
+      <div class="ops"><button data-rename title="重命名">✎</button><button data-del title="删除">🗑</button></div>
+    </div>`).join(""):'<p class="hint" style="padding:10px">还没有对话</p>';
+  $$("#convList .conv").forEach(el=>{
+    const id=el.dataset.id;
+    el.addEventListener("click",e=>{
+      if(e.target.closest("[data-del]")){
+        convs=convs.filter(c=>c.id!==id);
+        if(activeId===id)activeId=convs[0]?.id||null;
+        saveConvs();renderConvList();renderChat();return;
+      }
+      if(e.target.closest("[data-rename]")){
+        const c=convs.find(x=>x.id===id);
+        const name=prompt("重命名对话",c.title);
+        if(name?.trim()){c.title=name.trim();saveConvs();renderConvList();renderChat()}
+        return;
+      }
+      activeId=id;saveConvs();renderConvList();renderChat();
+      if(innerWidth<=820)$("#sidebar").classList.add("hidden");
+    });
+  });
+}
+function guideHtml(){
+  return `<div class="guide">
+    <h2>欢迎使用 y=kx Agent</h2>
+    <p>这是你自己的云端 AI 工作台。开始前先填 Key：</p>
+    <ol>
+      <li>点右上角「⚙ 设置」</li>
+      <li>API 地址默认已填你的<b>中转站</b>：<code>${esc(settings.baseUrl)}</code></li>
+      <li>把中转站的 Key 粘进去，保存（只存在这台设备的浏览器里）</li>
+      <li>在「插件 / MCP」里打开想要的工具，然后开始聊</li>
+    </ol>
+    <button class="primary" onclick="document.querySelector('#settingsBtn').click()">去填 Key</button>
+  </div>`;
+}
+function renderChat(){
+  const c=activeConv();
+  $("#chatTitle").textContent=c?c.title:"新对话";
+  const wrap=$("#chatWrap");
+  if(!settings.apiKey&&(!c||!c.messages.length)){wrap.innerHTML=guideHtml();return}
+  if(!c||!c.messages.length){
+    wrap.innerHTML=`<div class="guide"><h2>开始新对话</h2><p>模型：<b>${esc(currentModel())}</b>（中转站渠道）· 已启用工具 ${enabledToolCount()} 个。问点什么吧。</p></div>`;
+    return;
+  }
+  wrap.innerHTML=c.messages.map(m=>{
+    if(m.role==="toolchip")return `<details class="toolchip"><summary>🔧 ${esc(m.name)} — ${esc(m.summary)}</summary><div class="tc-body">${esc(m.detail||"")}</div></details>`;
+    if(m.role==="error")return `<div class="errbox">${esc(m.content)}</div>`;
+    if(m.role==="user")return `<div class="msg user"><div class="who">你</div><div class="body">${esc(m.content)}</div></div>`;
+    return `<div class="msg assistant"><div class="who">${esc(m.model||currentModel())}</div><div class="body">${renderMarkdown(m.content)}</div>${m.meta?`<div class="meta">${esc(m.meta)}</div>`:""}</div>`;
+  }).join("");
+  $("#chat").scrollTop=$("#chat").scrollHeight;
+}
+function updateUsageLabel(){
+  const u=sessionUsage;
+  $("#sessionUsage").textContent=u.total?`本次会话 ${u.total} tokens${u.estimated?"（含估算）":""}`:"";
+}
+const estimateTokens=s=>Math.max(1,Math.round(String(s).length/2.2));
+
+/* ============ 审批 ============ */
+let approvalResolve=null;
+function askApproval(name,args){
+  return new Promise(resolve=>{
+    approvalResolve=resolve;
+    $("#apprName").textContent=name;
+    $("#apprArgs").textContent=JSON.stringify(args,null,2);
+    $("#approvalOverlay").classList.add("open");
+  });
+}
+$("#apprYes").addEventListener("click",()=>{$("#approvalOverlay").classList.remove("open");approvalResolve?.(true)});
+$("#apprNo").addEventListener("click",()=>{$("#approvalOverlay").classList.remove("open");approvalResolve?.(false)});
+
+/* ============ API 调用（流式 + 工具循环） ============ */
+let abortCtrl=null,sending=false;
+function friendlyError(status,text){
+  if(status===401||status===403)return "Key 不对或没权限（HTTP "+status+"）。检查设置里的中转站 Key 是否粘贴完整。";
+  if(status===404)return "接口不存在（404）。检查 Base URL 是否以 /v1 结尾、模型名是否正确。";
+  if(status===429)return "请求太频繁或额度不足（429）。等一会儿再试，或看中转站余额。";
+  if(status>=500)return "中转站服务器错误（"+status+"），稍后再试。";
+  return "请求失败 HTTP "+status+"："+String(text||"").slice(0,300);
+}
+async function streamOnce(messages,tools,onDelta){
+  const url=settings.baseUrl.replace(/\/+$/,"")+"/chat/completions";
+  const makeBody=withUsage=>JSON.stringify({
+    model:currentModel(),messages,temperature:settings.temperature,stream:true,
+    ...(withUsage?{stream_options:{include_usage:true}}:{}),
+    ...(tools.length?{tools,tool_choice:"auto"}:{})
+  });
+  let resp;
+  try{
+    resp=await fetch(url,{method:"POST",signal:abortCtrl.signal,
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+settings.apiKey},
+      body:makeBody(true)});
+    if(resp.status===400){
+      const t=await resp.clone().text().catch(()=>"");
+      if(/stream_options|include_usage/i.test(t)){
+        resp=await fetch(url,{method:"POST",signal:abortCtrl.signal,
+          headers:{"Content-Type":"application/json","Authorization":"Bearer "+settings.apiKey},
+          body:makeBody(false)});
+      }
+    }
+  }catch(e){
+    if(e.name==="AbortError")throw e;
+    throw new Error("网络请求失败。可能是断网、中转站不可达，或浏览器 CORS 拦截。可以换个网络重试；若一直失败，检查 Base URL。原始错误："+e.message);
+  }
+  if(!resp.ok)throw new Error(friendlyError(resp.status,await resp.text().catch(()=>"")));
+  const reader=resp.body.getReader(),decoder=new TextDecoder();
+  let buf="",content="",usage=null;const toolCalls={};
+  while(true){
+    const {done,value}=await reader.read();
+    if(done)break;
+    buf+=decoder.decode(value,{stream:true});
+    const parts=buf.split("\n");buf=parts.pop();
+    for(const line of parts){
+      const t=line.trim();
+      if(!t.startsWith("data:"))continue;
+      const data=t.slice(5).trim();
+      if(data==="[DONE]")continue;
+      let j;try{j=JSON.parse(data)}catch(e){continue}
+      if(j.usage)usage=j.usage;
+      const delta=j.choices?.[0]?.delta;
+      if(!delta)continue;
+      if(delta.content){content+=delta.content;onDelta(content)}
+      for(const tc of delta.tool_calls||[]){
+        const idx=tc.index??0;
+        toolCalls[idx]=toolCalls[idx]||{id:"",type:"function",function:{name:"",arguments:""}};
+        if(tc.id)toolCalls[idx].id=tc.id;
+        if(tc.function?.name)toolCalls[idx].function.name+=tc.function.name;
+        if(tc.function?.arguments)toolCalls[idx].function.arguments+=tc.function.arguments;
+      }
+    }
+  }
+  const calls=Object.values(toolCalls).filter(c=>c.function.name);
+  calls.forEach((c,i)=>{if(!c.id)c.id="call_"+uid()+"_"+i});
+  return {content,toolCalls:calls,usage};
+}
+async function sendMessage(){
+  const input=$("#input");
+  const text=input.value.trim();
+  if(!text||sending)return;
+  if(!settings.apiKey){
+    const c=activeConv()||newConv();
+    c.messages.push({role:"error",content:"还没填 Key。点右上角「⚙ 设置」，粘贴中转站的 Key 后保存。"});
+    saveConvs();renderChat();return;
+  }
+  const conv=activeConv()||newConv();
+  conv.messages.push({role:"user",content:text});
+  if(conv.title==="新对话")conv.title=text.slice(0,24);
+  conv.updated=Date.now();
+  input.value="";autoGrow();
+  saveConvs();renderConvList();renderChat();
+  sending=true;abortCtrl=new AbortController();
+  $("#sendBtn").style.display="none";$("#stopBtn").style.display="";
+  const typing=document.createElement("div");
+  typing.className="typing";typing.textContent="思考中…";
+  $("#chatWrap").appendChild(typing);
+  $("#chat").scrollTop=$("#chat").scrollHeight;
+  try{
+    const {defs,handlers}=await collectTools();
+    let system=settings.system;
+    if(pluginState.memory?.enabled&&memoryNotes.length)
+      system+="\n\n长期记忆（用户偏好与事实）：\n"+memoryNotes.map(n=>"- "+n.text).join("\n");
+    const apiMessages=[{role:"system",content:system},
+      ...conv.messages.filter(m=>m.role==="user"||m.role==="assistant").map(m=>({role:m.role,content:m.content}))];
+    let finalText="",usage=null;
+    for(let round=0;round<6;round++){
+      const live=document.createElement("div");
+      live.className="msg assistant";
+      live.innerHTML=`<div class="who">${esc(currentModel())}</div><div class="body"></div>`;
+      typing.remove();$("#chatWrap").appendChild(live);
+      const bodyEl=live.querySelector(".body");
+      const res=await streamOnce(apiMessages,defs,partial=>{
+        bodyEl.innerHTML=renderMarkdown(partial);
+        $("#chat").scrollTop=$("#chat").scrollHeight;
+      });
+      live.remove();
+      if(res.usage)usage=res.usage;
+      if(!res.toolCalls.length){finalText=res.content;break}
+      apiMessages.push({role:"assistant",content:res.content||null,tool_calls:res.toolCalls});
+      if(res.content)conv.messages.push({role:"assistant",content:res.content,model:currentModel()});
+      for(const call of res.toolCalls){
+        const handler=handlers[call.function.name];
+        let args={};try{args=JSON.parse(call.function.arguments||"{}")}catch(e){}
+        let result;
+        const needAsk=settings.approval==="ask"||call.function.name==="run_js";
+        if(!handler)result="错误：工具不存在 "+call.function.name;
+        else if(needAsk&&!(await askApproval(handler.label,args)))result="用户拒绝了这次工具调用。";
+        else{
+          try{result=String(await handler.run(args))}
+          catch(e){result="工具出错："+e.message}
+        }
+        conv.messages.push({role:"toolchip",name:handler?.label||call.function.name,
+          summary:result.replace(/\s+/g," ").slice(0,60)+(result.length>60?"…":""),
+          detail:"参数："+JSON.stringify(args)+"\n结果："+result});
+        apiMessages.push({role:"tool",tool_call_id:call.id,content:result});
+        saveConvs();renderChat();
+      }
+      if(round===5)finalText="（工具调用轮次已达上限 6 轮，先停在这里。你可以让我继续。）";
+    }
+    let meta="";
+    if(usage){
+      const p=usage.prompt_tokens||0,cm=usage.completion_tokens||0,tt=usage.total_tokens||p+cm;
+      sessionUsage.prompt+=p;sessionUsage.completion+=cm;sessionUsage.total+=tt;
+      meta=`tokens：输入 ${p} · 输出 ${cm} · 合计 ${tt}`;
+    }else{
+      const est=estimateTokens(text)+estimateTokens(finalText);
+      sessionUsage.total+=est;sessionUsage.estimated=true;
+      meta=`tokens：约 ${est}（估算，中转站未返回 usage）`;
+    }
+    conv.messages.push({role:"assistant",content:finalText||"（模型没有返回内容）",model:currentModel(),meta});
+  }catch(e){
+    typing.remove();
+    if(e.name==="AbortError")conv.messages.push({role:"error",content:"已停止生成。"});
+    else conv.messages.push({role:"error",content:e.message});
+  }finally{
+    sending=false;abortCtrl=null;
+    $("#sendBtn").style.display="";$("#stopBtn").style.display="none";
+    conv.updated=Date.now();saveConvs();renderConvList();renderChat();updateUsageLabel();
+  }
+}
+
+/* ============ 设置面板 ============ */
+function fillSettings(){
+  $("#setBaseUrl").value=settings.baseUrl;
+  $("#setApiKey").value=settings.apiKey;
+  $("#setModel").value=settings.model;
+  $("#setCustomModel").value=settings.customModel;
+  $("#setTemp").value=settings.temperature;
+  $("#tempVal").textContent=settings.temperature;
+  $("#setSystem").value=settings.system;
+  $("#setApproval").value=settings.approval;
+}
+function refreshModelQuick(){
+  const sel=$("#modelQuick");
+  const opts=["deepseek-v4.1-flash","deepseek-v4-pro"];
+  if(settings.model==="__custom"&&settings.customModel)opts.push(settings.customModel);
+  sel.innerHTML=opts.map(m=>`<option value="${esc(m)}" ${m===currentModel()?"selected":""}>${esc(m)}</option>`).join("");
+}
+$("#saveSettingsBtn").addEventListener("click",()=>{
+  settings.baseUrl=$("#setBaseUrl").value.trim()||DEFAULT_SETTINGS.baseUrl;
+  settings.apiKey=$("#setApiKey").value.trim();
+  settings.model=$("#setModel").value;
+  settings.customModel=$("#setCustomModel").value.trim();
+  settings.temperature=parseFloat($("#setTemp").value);
+  settings.system=$("#setSystem").value;
+  settings.approval=$("#setApproval").value;
+  saveSettings();refreshModelQuick();updateToolCount();renderChat();
+  $("#settingsOverlay").classList.remove("open");
+});
+$("#setTemp").addEventListener("input",e=>$("#tempVal").textContent=e.target.value);
+$("#modelQuick").addEventListener("change",e=>{
+  const v=e.target.value;
+  if(v==="deepseek-v4.1-flash"||v==="deepseek-v4-pro")settings.model=v;
+  else{settings.model="__custom";settings.customModel=v}
+  saveSettings();
+});
+$("#exportSettingsBtn").addEventListener("click",()=>{
+  const {apiKey,...rest}=settings;
+  download("ykx-agent-settings.json",JSON.stringify({settings:rest,plugins:pluginState,customMcp},null,2),"application/json");
+});
+$("#importSettingsBtn").addEventListener("click",()=>$("#importFile").click());
+$("#importFile").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());
+    if(j.settings){const keepKey=settings.apiKey;settings={...DEFAULT_SETTINGS,...j.settings,apiKey:keepKey};saveSettings()}
+    if(j.plugins){pluginState=j.plugins;savePlugins()}
+    if(j.customMcp){customMcp=j.customMcp;savePlugins()}
+    fillSettings();refreshModelQuick();updateToolCount();renderChat();
+    alert("导入成功（Key 保持不变）");
+  }catch(err){alert("导入失败："+err.message)}
+  e.target.value="";
+});
+$("#exportChatBtn").addEventListener("click",()=>{
+  const c=activeConv();
+  if(!c||!c.messages.length){alert("当前对话为空");return}
+  const md="# "+c.title+"\n\n"+c.messages.map(m=>{
+    if(m.role==="user")return "## 你\n\n"+m.content;
+    if(m.role==="assistant")return "## "+(m.model||"助手")+"\n\n"+m.content+(m.meta?"\n\n> "+m.meta:"");
+    if(m.role==="toolchip")return "> 🔧 "+m.name+"："+m.summary;
+    return "> ⚠ "+m.content;
+  }).join("\n\n")+"\n";
+  download(c.title.replace(/[\\/:*?"<>|]/g,"_")+".md",md,"text/markdown");
+});
+
+/* ============ 全局事件与初始化 ============ */
+function autoGrow(){
+  const i=$("#input");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,160)+"px";
+}
+$("#input").addEventListener("input",autoGrow);
+$("#input").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendMessage()}
+});
+$("#sendBtn").addEventListener("click",sendMessage);
+$("#stopBtn").addEventListener("click",()=>abortCtrl?.abort());
+$("#newChatBtn").addEventListener("click",()=>{
+  newConv();if(innerWidth<=820)$("#sidebar").classList.add("hidden");$("#input").focus();
+});
+$("#menuBtn").addEventListener("click",()=>$("#sidebar").classList.toggle("hidden"));
+$("#settingsBtn").addEventListener("click",()=>{fillSettings();$("#settingsOverlay").classList.add("open")});
+$("#pluginsBtn").addEventListener("click",()=>{renderPlugins();$("#pluginsOverlay").classList.add("open")});
+$$("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".overlay").classList.remove("open")));
+$$(".overlay").forEach(o=>o.addEventListener("click",e=>{if(e.target===o&&o.id!=="approvalOverlay")o.classList.remove("open")}));
+function applyTheme(){
+  document.documentElement.dataset.theme=settings.theme;
+  $("#themeBtn").textContent=settings.theme==="dark"?"☀️ 浅色":"🌙 深色";
+}
+$("#themeBtn").addEventListener("click",()=>{
+  settings.theme=settings.theme==="dark"?"light":"dark";saveSettings();applyTheme();
+});
+(function init(){
+  // 默认启用几个无 Key 内置工具，第一次打开就能用
+  if(!store.get("inited",false)){
+    for(const id of ["calculator","current_time","weather","wikipedia","fetch_url","exchange_rate","memory"])
+      pluginState[id]={...(pluginState[id]||{}),enabled:true};
+    savePlugins();store.set("inited",true);
+  }
+  if(!convs.length)newConv();
+  else if(!activeConv())activeId=convs[0].id;
+  if(innerWidth<=820)$("#sidebar").classList.add("hidden");
+  applyTheme();refreshModelQuick();updateToolCount();renderConvList();renderChat();updateUsageLabel();
+})();
+</script>
+</body>
+</html>
